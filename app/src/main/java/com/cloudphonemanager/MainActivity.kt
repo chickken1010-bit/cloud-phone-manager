@@ -87,6 +87,7 @@ class MainActivity : Activity() {
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(button("Cấu hình API VMOS", { apiSettings() }))
+        root.addView(button("Lấy danh sách thiết bị VMOS", { importVmosDevices() }))
         root.addView(button("Điều khiển / đồng bộ VMOS", { vmosTouchControl() }))
         root.addView(button("Cài APK vào cloud phone", { installHelp() }))
         root.addView(button("Nhóm đồng bộ theo nhà cung cấp", { syncSettings() }))
@@ -127,11 +128,11 @@ class MainActivity : Activity() {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val username = user.text.toString().trim()
                         val password = pass.text.toString()
-                        if (username.isBlank() || password.isBlank()) {
-                            Toast.makeText(this, "Nhập tài khoản và mật khẩu", Toast.LENGTH_SHORT).show()
+                        val selected = ProviderRegistry.all[provider.selectedItemPosition]
+                        if (username.isBlank() || (password.isBlank() && !(selected.id == "vmos" && padCode.text.toString().isNotBlank()))) {
+                            Toast.makeText(this, "Nhập tên tài khoản; mật khẩu có thể bỏ trống nếu dùng VMOS padCode/API", Toast.LENGTH_LONG).show()
                             return@setOnClickListener
                         }
-                        val selected = ProviderRegistry.all[provider.selectedItemPosition]
                         val newAccount = CloudAccount(
                             id = existing?.id ?: java.util.UUID.randomUUID().toString(),
                             slot = slot,
@@ -192,6 +193,39 @@ class MainActivity : Activity() {
             startActivity(Intent(this, CloudPortalActivity::class.java).putExtra("portal_url", uri.toString()))
         } catch (_: Exception) {
             Toast.makeText(this, "Địa chỉ website không hợp lệ (cần HTTPS)", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun importVmosDevices() {
+        withVmosApi { api ->
+            val devices = api.listDevices()
+            runOnUiThread {
+                if (devices.isEmpty()) {
+                    Toast.makeText(this, "VMOS API không trả về thiết bị nào", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                val labels = devices.map { "${it.name} • ${it.padCode} • trạng thái ${it.status}" }.toTypedArray()
+                AlertDialog.Builder(this).setTitle("Chọn thiết bị VMOS")
+                    .setItems(labels) { _, selectedIndex ->
+                        val device = devices[selectedIndex]
+                        val slots = (0 until 80).map { slot ->
+                            val existing = accounts.firstOrNull { it.slot == slot }
+                            if (existing == null) "Ô ${slot + 1} • trống"
+                            else "Ô ${slot + 1} • ${ProviderRegistry.byId(existing.providerId).title} • ${existing.username}"
+                        }.toTypedArray()
+                        AlertDialog.Builder(this).setTitle("Gán ${device.name} vào ô nào?")
+                            .setItems(slots) { _, slot ->
+                                val existing = accounts.firstOrNull { it.slot == slot }
+                                val updated = if (existing == null) {
+                                    CloudAccount(slot = slot, providerId = "vmos", username = device.name, password = "", padCode = device.padCode)
+                                } else existing.copy(padCode = device.padCode)
+                                accounts.removeAll { it.slot == slot }
+                                accounts.add(updated)
+                                persist()
+                                render()
+                            }.show()
+                    }.setNegativeButton("Hủy", null).show()
+            }
         }
     }
 
