@@ -76,7 +76,7 @@ class MainActivity : Activity() {
             } else {
                 card.addView(text("${ProviderRegistry.byId(account.providerId).title} • ${account.username}", 14f))
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                actions.addView(button("Mở cổng", { openPortal(account) }))
+                actions.addView(button("Mở cloud", { openPortal(account) }))
                 actions.addView(button("Sửa", { editAccount(slot, account) }))
                 actions.addView(button("Xóa", { deleteAccount(account) }))
                 card.addView(actions)
@@ -173,7 +173,7 @@ class MainActivity : Activity() {
         try {
             val uri = Uri.parse(target)
             if (uri.scheme != "https") throw IllegalArgumentException()
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
+            startActivity(Intent(this, CloudPortalActivity::class.java).putExtra("portal_url", uri.toString()))
         } catch (_: Exception) {
             Toast.makeText(this, "Địa chỉ website không hợp lệ (cần HTTPS)", Toast.LENGTH_LONG).show()
         }
