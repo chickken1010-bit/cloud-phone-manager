@@ -200,29 +200,39 @@ class MainActivity : Activity() {
     }
 
     private fun syncSettings() {
-        val providers = ProviderRegistry.all
+        val provider = ProviderRegistry.all
         val providerSpinner = Spinner(this)
-        providerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, providers.map { it.title })
-        val layout = LinearLayout(this).apply {
+        providerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, provider.map { it.title })
+        val enabled = CheckBox(this).apply { text = "Bật nhóm đồng bộ"; isChecked = false }
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(8))
-            addView(text("Chọn nhóm nhà cung cấp"))
+            addView(text("Chọn nhà cung cấp"))
             addView(providerSpinner)
-            addView(text("Chỉ cấu hình master trong cùng một hãng. Đồng bộ thao tác thực tế cần SDK điều khiển tương ứng."))
+            addView(enabled)
+            addView(text("Chọn một tài khoản làm master. Chỉ các tài khoản cùng nhà cung cấp mới nằm trong nhóm. Thao tác đồng bộ thật cần SDK hãng."))
         }
-        AlertDialog.Builder(this).setTitle("Đồng bộ theo hãng")
-            .setView(layout).setNegativeButton("Đóng", null)
-            .setPositiveButton("Xem thiết bị") { _, _ ->
-                val id = providers[providerSpinner.selectedItemPosition].id
-                val members = accounts.filter { it.providerId == id }
-                val labels = members.map { "Ô ${it.slot + 1}: ${it.username}" }.toTypedArray()
-                if (labels.isEmpty()) {
+        AlertDialog.Builder(this).setTitle("Nhóm đồng bộ theo hãng")
+            .setView(panel)
+            .setNegativeButton("Đóng", null)
+            .setPositiveButton("Chọn master") { _, _ ->
+                val selectedProvider = provider[providerSpinner.selectedItemPosition]
+                val members = accounts.filter { it.providerId == selectedProvider.id }
+                if (members.isEmpty()) {
                     Toast.makeText(this, "Chưa có tài khoản thuộc nhóm này", Toast.LENGTH_SHORT).show()
-                } else {
-                    AlertDialog.Builder(this).setTitle("Nhóm ${providers[providerSpinner.selectedItemPosition].title}")
-                        .setItems(labels, null)
-                        .setPositiveButton("OK", null).show()
+                    return@setPositiveButton
                 }
+                val savedMaster = SyncPreferences(this).master(selectedProvider.id)
+                val labels = members.map { "Ô ${it.slot + 1}: ${it.username}" }.toTypedArray()
+                var masterIndex = members.indexOfFirst { it.id == savedMaster }.coerceAtLeast(0)
+                AlertDialog.Builder(this).setTitle("Master • ${selectedProvider.title}")
+                    .setSingleChoiceItems(labels, masterIndex) { _, which -> masterIndex = which }
+                    .setNegativeButton("Hủy", null)
+                    .setPositiveButton("Lưu") { _, _ ->
+                        SyncPreferences(this).save(selectedProvider.id, members[masterIndex].id, enabled.isChecked)
+                        val status = if (enabled.isChecked) "đã bật cấu hình" else "đã lưu master, đang tắt"
+                        Toast.makeText(this, "Nhóm ${selectedProvider.title}: $status", Toast.LENGTH_LONG).show()
+                    }.show()
             }.show()
     }
 }
