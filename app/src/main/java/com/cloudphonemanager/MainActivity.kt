@@ -41,7 +41,22 @@ class MainActivity : Activity() {
         }
 
     private fun button(label: String, action: () -> Unit): Button =
-        Button(this).apply { text = label; setOnClickListener { action() } }
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(0xFFF4F7FC.toInt())
+            backgroundTintList = null
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF263957.toInt())
+                cornerRadius = dp(12).toFloat()
+            }
+            minHeight = dp(44)
+            minimumHeight = dp(44)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            elevation = dp(2).toFloat()
+            setOnClickListener { action() }
+        }
 
     private fun render() {
         val bg = 0xFF0B1220.toInt()
