@@ -529,10 +529,15 @@ class MainActivity : Activity() {
             if (selected == null || selected.providerId != "vmos" || selected.padCode.isBlank()) {
                 Toast.makeText(this, "Chọn tài khoản VMOS có padCode", Toast.LENGTH_LONG).show()
             } else {
-                withVmosApi { api ->
-                    api.installApk(listOf(selected.padCode), link)
-                    runOnUiThread { Toast.makeText(this, "VMOS đã nhận lệnh cài APK cho ô ${selected.slot + 1}", Toast.LENGTH_LONG).show() }
-                }
+                val packageField = EditText(this).apply { hint = "Tên gói, ví dụ com.example.app" }
+                AlertDialog.Builder(this).setTitle("Tên gói APK").setView(packageField)
+                    .setNegativeButton("Hủy", null)
+                    .setPositiveButton("Cài") { _, _ ->
+                        withVmosApi { api ->
+                            api.installApk(listOf(selected.padCode), link, packageField.text.toString().trim())
+                            runOnUiThread { Toast.makeText(this, "VMOS đã nhận lệnh cài APK cho ô ${selected.slot + 1}", Toast.LENGTH_LONG).show() }
+                        }
+                    }.show()
             }
         }))
         AlertDialog.Builder(this).setTitle("Gửi link APK")
