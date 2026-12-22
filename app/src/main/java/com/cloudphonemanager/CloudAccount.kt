@@ -10,7 +10,8 @@ data class CloudAccount(
     val providerId: String,
     val username: String,
     val password: String,
-    val customPortal: String = ""
+    val customPortal: String = "",
+    val padCode: String = ""
 )
 
 object AccountCodec {
@@ -19,12 +20,8 @@ object AccountCodec {
 
     fun encode(items: List<CloudAccount>): String = items.joinToString("\n") { account ->
         listOf(
-            account.id,
-            account.slot.toString(),
-            account.providerId,
-            account.username,
-            account.password,
-            account.customPortal
+            account.id, account.slot.toString(), account.providerId,
+            account.username, account.password, account.customPortal, account.padCode
         ).joinToString("|") { escape(it) }
     }
 
@@ -33,7 +30,7 @@ object AccountCodec {
         return raw.lineSequence().mapNotNull { line ->
             try {
                 val fields = line.split("|")
-                if (fields.size != 6) return@mapNotNull null
+                if (fields.size !in 6..7) return@mapNotNull null
                 val slot = unescape(fields[1]).toIntOrNull() ?: return@mapNotNull null
                 if (slot !in 0 until 80) return@mapNotNull null
                 CloudAccount(
@@ -42,11 +39,10 @@ object AccountCodec {
                     providerId = unescape(fields[2]),
                     username = unescape(fields[3]),
                     password = unescape(fields[4]),
-                    customPortal = unescape(fields[5])
+                    customPortal = unescape(fields[5]),
+                    padCode = if (fields.size == 7) unescape(fields[6]) else ""
                 )
-            } catch (_: Exception) {
-                null
-            }
+            } catch (_: Exception) { null }
         }.toList()
     }
 }
