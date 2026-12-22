@@ -16,8 +16,8 @@ class ApiCredentialStore(context: Context) {
     private val prefs = context.getSharedPreferences("api_credentials", Context.MODE_PRIVATE)
     private val alias = "cloud_phone_manager_api_key"
 
-    fun load(): ApiCredentials? {
-        val packed = prefs.getString("vmos", null) ?: return null
+    fun load(providerId: String = "vmos"): ApiCredentials? {
+        val packed = prefs.getString(providerId, null) ?: return null
         return try {
             val bytes = Base64.decode(packed, Base64.NO_WRAP)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -29,16 +29,16 @@ class ApiCredentialStore(context: Context) {
         } catch (_: Exception) { null }
     }
 
-    fun save(credentials: ApiCredentials) {
+    fun save(credentials: ApiCredentials, providerId: String = "vmos") {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getKey())
         val encrypted = cipher.iv + cipher.doFinal(
             (credentials.accessKey + "\n" + credentials.secretKey).toByteArray(Charsets.UTF_8)
         )
-        prefs.edit().putString("vmos", Base64.encodeToString(encrypted, Base64.NO_WRAP)).apply()
+        prefs.edit().putString(providerId, Base64.encodeToString(encrypted, Base64.NO_WRAP)).apply()
     }
 
-    fun clear() { prefs.edit().remove("vmos").apply() }
+    fun clear(providerId: String = "vmos") { prefs.edit().remove(providerId).apply() }
 
     private fun getKey(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
