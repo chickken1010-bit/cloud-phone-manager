@@ -180,6 +180,7 @@ class MainActivity : Activity() {
                     startActivity(Intent(this, VmosViewerActivity::class.java)
                         .putExtra("sdk_token", token)
                         .putExtra("pad_code", account.padCode)
+                        .putExtra("provider_label", "VSPhone")
                         .putStringArrayListExtra("pad_codes", arrayListOf(account.padCode)))
                 }
             }
@@ -200,6 +201,7 @@ class MainActivity : Activity() {
                     startActivity(Intent(this, VmosViewerActivity::class.java)
                         .putExtra("sdk_token", token)
                         .putExtra("pad_code", padCodes.first())
+                        .putExtra("provider_label", "VMOS")
                         .putStringArrayListExtra("pad_codes", ArrayList(padCodes)))
                 }
             }
