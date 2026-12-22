@@ -27,6 +27,7 @@ class VmosViewerActivity : Activity() {
         super.onCreate(savedInstanceState)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val providerLabel = intent.getStringExtra("provider_label") ?: "Cloud phone"
         val token = intent.getStringExtra("sdk_token").orEmpty()
         val padCode = intent.getStringExtra("pad_code").orEmpty()
         val padCodes = intent.getStringArrayListExtra("pad_codes") ?: arrayListOf(padCode)
@@ -64,7 +65,7 @@ class VmosViewerActivity : Activity() {
                 setOnClickListener { finish() }
             }
             status = TextView(this@VmosViewerActivity).apply {
-                text = "Đang khởi tạo VMOS H5 SDK…"
+                text = "Đang khởi tạo $providerLabel H5 SDK…"
                 setTextColor(Color.WHITE)
                 setPadding(12, 0, 12, 0)
             }
@@ -110,7 +111,7 @@ class VmosViewerActivity : Activity() {
                 }
               });
               window.addEventListener('pagehide',()=>{try{engine.stop()}catch(e){}});
-            } catch(e) { state.textContent='Không tải được VMOS SDK: '+e.message; }
+            } catch(e) { state.textContent='Không tải được $providerLabel SDK: '+e.message; }
             </script></body></html>
         """.trimIndent()
         web.loadDataWithBaseURL("https://cloud.vmoscloud.com/", html, "text/html", "UTF-8", null)
