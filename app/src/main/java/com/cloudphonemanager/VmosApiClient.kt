@@ -67,14 +67,16 @@ class VmosApiClient(private val credentials: ApiCredentials) {
             .put("positions", positions))
     }
 
-    fun installApk(padCodes: List<String>, url: String): JSONObject {
+    fun installApk(padCodes: List<String>, url: String, packageName: String): JSONObject {
         require(url.startsWith("https://", true)) { "Link APK phải dùng HTTPS" }
         require(url.endsWith(".apk", true) || url.contains(".apk?", true)) { "Link phải trỏ trực tiếp tới file .apk" }
+        require(packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) { "Package name không hợp lệ" }
         require(padCodes.isNotEmpty()) { "Chưa có thiết bị VMOS được liên kết" }
         return post("$PREFIX/uploadFileV3", JSONObject()
             .put("padCodes", JSONArray(padCodes.distinct()))
             .put("url", url)
             .put("autoInstall", 1)
+            .put("packageName", packageName)
             .put("isAuthorization", false))
     }
 
