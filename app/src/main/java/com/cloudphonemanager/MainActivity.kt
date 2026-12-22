@@ -174,14 +174,21 @@ class MainActivity : Activity() {
 
     private fun openPortal(account: CloudAccount) {
         if (account.providerId == "vsphone" && account.padCode.isNotBlank() && ApiCredentialStore(this).load("vsphone") != null) {
+            val prefs = SyncPreferences(this)
+            val group = accounts.filter { it.providerId == "vsphone" && it.padCode.isNotBlank() }
+            val masterId = prefs.master("vsphone")
+            val ordered = if (prefs.enabled("vsphone")) group.sortedBy { if (it.id == masterId) 0 else 1 }
+                else listOf(account)
+            val padCodes = ordered.map { it.padCode }.distinct()
             withVsphoneApi { api ->
-                val token = api.getSdkToken(account.padCode)
+                val token = if (prefs.enabled("vsphone") && padCodes.size > 1) api.getSdkToken()
+                    else api.getSdkToken(account.padCode)
                 runOnUiThread {
                     startActivity(Intent(this, VmosViewerActivity::class.java)
                         .putExtra("sdk_token", token)
-                        .putExtra("pad_code", account.padCode)
+                        .putExtra("pad_code", padCodes.first())
                         .putExtra("provider_label", "VSPhone")
-                        .putStringArrayListExtra("pad_codes", arrayListOf(account.padCode)))
+                        .putStringArrayListExtra("pad_codes", ArrayList(padCodes)))
                 }
             }
             return
