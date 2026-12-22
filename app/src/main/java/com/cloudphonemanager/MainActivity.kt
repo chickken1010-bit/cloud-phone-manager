@@ -114,7 +114,7 @@ class MainActivity : Activity() {
             setText(existing?.password ?: "")
         }
         val portal = EditText(this).apply { hint = "Website riêng (nếu chọn Other)"; setText(existing?.customPortal ?: "") }
-        val padCode = EditText(this).apply { hint = "VMOS padCode (mã thiết bị, nếu có)"; setText(existing?.padCode ?: "") }
+        val padCode = EditText(this).apply { hint = "padCode / mã thiết bị cloud phone (nếu có)"; setText(existing?.padCode ?: "") }
         layout.addView(text("Nhà cung cấp"))
         layout.addView(provider)
         layout.addView(user)
@@ -352,7 +352,7 @@ class MainActivity : Activity() {
                                 val existing = accounts.firstOrNull { it.slot == slot }
                                 val updated = if (existing == null) {
                                     CloudAccount(slot = slot, providerId = "vmos", username = device.name, password = "", padCode = device.padCode)
-                                } else existing.copy(padCode = device.padCode)
+                                } else existing.copy(padCode = device.padCode, providerId = "vmos")
                                 accounts.removeAll { it.slot == slot }
                                 accounts.add(updated)
                                 persist()
