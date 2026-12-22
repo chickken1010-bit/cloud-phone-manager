@@ -312,6 +312,16 @@ class MainActivity : Activity() {
         val height = EditText(this).apply { hint = "Chiều cao"; inputType = 2; setText("1920") }
         panel.addView(text("Master ô ${master.slot + 1} • ${targets.size} thiết bị VSPhone cùng nhóm"))
         panel.addView(x); panel.addView(y); panel.addView(width); panel.addView(height)
+        val textInput = EditText(this).apply { hint = "Nội dung cần gõ trên cloud phone" }
+        panel.addView(textInput)
+        panel.addView(button("Gõ nội dung tới nhóm VSPhone", {
+            val value = textInput.text.toString()
+            if (value.isBlank()) Toast.makeText(this, "Nhập nội dung trước", Toast.LENGTH_SHORT).show()
+            else withVsphoneApi { api ->
+                api.inputText(targets.map { it.padCode }, value)
+                runOnUiThread { Toast.makeText(this, "Đã gửi nội dung tới ${targets.size} máy VSPhone", Toast.LENGTH_LONG).show() }
+            }
+        }))
         AlertDialog.Builder(this).setTitle("Điều khiển VSPhone").setView(panel)
             .setNegativeButton("Đóng", null).setPositiveButton("Chạm") { _, _ ->
                 val w = width.text.toString().toIntOrNull() ?: 1080
@@ -446,6 +456,16 @@ class MainActivity : Activity() {
         val height = EditText(this).apply { hint = "Chiều cao thiết bị"; inputType = 2; setText("1920") }
         panel.addView(text("Master: ô ${master.slot + 1}. Đích: ${targets.size} máy VMOS cùng nhóm."))
         panel.addView(x); panel.addView(y); panel.addView(width); panel.addView(height)
+        val textInput = EditText(this).apply { hint = "Nội dung cần gõ trên cloud phone" }
+        panel.addView(textInput)
+        panel.addView(button("Gõ nội dung tới nhóm VMOS", {
+            val value = textInput.text.toString()
+            if (value.isBlank()) Toast.makeText(this, "Nhập nội dung trước", Toast.LENGTH_SHORT).show()
+            else withVmosApi { api ->
+                api.inputText(targets.map { it.padCode }, value)
+                runOnUiThread { Toast.makeText(this, "Đã gửi nội dung tới ${targets.size} máy VMOS", Toast.LENGTH_LONG).show() }
+            }
+        }))
         val dialog = AlertDialog.Builder(this).setTitle("Điều khiển VMOS")
             .setView(panel).setNegativeButton("Đóng", null).setPositiveButton("Chạm", null)
             .setNeutralButton("Vuốt xuống", null).create()
