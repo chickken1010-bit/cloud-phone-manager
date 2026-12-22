@@ -322,6 +322,25 @@ class MainActivity : Activity() {
                 runOnUiThread { Toast.makeText(this, "Đã gửi nội dung tới ${targets.size} máy VSPhone", Toast.LENGTH_LONG).show() }
             }
         }))
+        panel.addView(button("Vuốt xuống nhóm VSPhone", {
+            val w = width.text.toString().toIntOrNull() ?: 1080
+            val h = height.text.toString().toIntOrNull() ?: 1920
+            val px = x.text.toString().toIntOrNull() ?: 0
+            val py = y.text.toString().toIntOrNull() ?: 0
+            if (w !in 1..10000 || h !in 1..10000 || px !in 0 until w || py !in 0 until h) {
+                Toast.makeText(this, "Tọa độ hoặc kích thước không hợp lệ", Toast.LENGTH_SHORT).show()
+            } else {
+                val endY = (py + h / 3).coerceAtMost(h - 1)
+                val positions = org.json.JSONArray()
+                    .put(org.json.JSONObject().put("actionType", 0).put("x", px).put("y", py).put("nextPositionWaitTime", 20))
+                    .put(org.json.JSONObject().put("actionType", 2).put("x", px).put("y", endY).put("nextPositionWaitTime", 80))
+                    .put(org.json.JSONObject().put("actionType", 1).put("x", px).put("y", endY))
+                withVsphoneApi { api ->
+                    api.simulateTouch(targets.map { it.padCode }, w, h, positions)
+                    runOnUiThread { Toast.makeText(this, "Đã gửi vuốt tới ${targets.size} máy VSPhone", Toast.LENGTH_LONG).show() }
+                }
+            }
+        }))
         AlertDialog.Builder(this).setTitle("Điều khiển VSPhone").setView(panel)
             .setNegativeButton("Đóng", null).setPositiveButton("Chạm") { _, _ ->
                 val w = width.text.toString().toIntOrNull() ?: 1080
