@@ -58,6 +58,14 @@ class VmosApiClient(private val credentials: ApiCredentials) {
         }
     }
 
+    fun inputText(padCodes: List<String>, text: String): JSONObject {
+        require(padCodes.isNotEmpty()) { "Chưa chọn thiết bị VMOS" }
+        require(text.isNotEmpty()) { "Nội dung không được để trống" }
+        return post("$PREFIX/inputText", JSONObject()
+            .put("padCodes", JSONArray(padCodes.distinct()))
+            .put("text", text))
+    }
+
     fun simulateTouch(padCodes: List<String>, width: Int, height: Int, positions: JSONArray): JSONObject {
         require(padCodes.isNotEmpty()) { "Chưa chọn cloud phone VMOS có padCode" }
         return post("$PREFIX/simulateTouch", JSONObject()
