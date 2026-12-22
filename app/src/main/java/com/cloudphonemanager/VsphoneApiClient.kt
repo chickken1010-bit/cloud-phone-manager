@@ -63,6 +63,14 @@ class VsphoneApiClient(private val credentials: ApiCredentials) {
             .also { require(it.isNotBlank()) { "VSPhone không trả về SDK token" } }
     }
 
+    fun inputText(padCodes: List<String>, text: String): JSONObject {
+        require(padCodes.isNotEmpty()) { "Chưa chọn thiết bị VSPhone" }
+        require(text.isNotEmpty()) { "Nội dung không được để trống" }
+        return post("$PREFIX/inputText", JSONObject()
+            .put("padCodes", JSONArray(padCodes.distinct()))
+            .put("text", text))
+    }
+
     fun simulateTouch(padCodes: List<String>, width: Int, height: Int, positions: JSONArray): JSONObject {
         require(padCodes.isNotEmpty()) { "Chưa chọn thiết bị VSPhone có padCode" }
         return post("$PREFIX/simulateTouch", JSONObject()
