@@ -104,7 +104,7 @@ class VmosViewerActivity : Activity() {
                 deviceInfo:{padCode:$safePad,userId:'cloud-phone-manager-android',mediaType:2,rotateType:1,keyboard:'pad',videoStream:{resolution:12,frameRate:2,bitrate:3}},
                 viewId:'phoneBox',
                 callbacks:{
-                  onInit:async ({code,msg})=>{state.textContent='SDK: '+code+' '+(msg||'');if(code===0){const ok=ArmcloudEngine.isSupported();if(ok){engine.start(groupControl,pads)}else{state.textContent='WebView này không hỗ trợ WebRTC'}}},
+                  onInit:async ({code,msg})=>{state.textContent='SDK: '+code+' '+(msg||'');if(code===0){const ok=await ArmcloudEngine.isSupported();if(ok){state.textContent='Đang mở luồng hình ảnh…';await engine.start(groupControl,pads)}else{state.textContent='WebView này không hỗ trợ WebRTC'}}},
                   onConnectSuccess:()=>{state.textContent='Đã kết nối • chạm để điều khiển'},
                   onConnectFail:({code,msg})=>{state.textContent='Lỗi kết nối '+code+': '+msg},
                   onErrorMessage:e=>{state.textContent='Lỗi: '+JSON.stringify(e).slice(0,160)}
