@@ -249,7 +249,7 @@ class MainActivity : Activity() {
         panel.addView(text("Lấy AK/SK trong VMOS Cloud Console → Developer → API."))
         panel.addView(ak)
         panel.addView(sk)
-        panel.addView(text("Khóa API được mã hóa bằng Android Keystore trên điện thoại này. Không gửi AK/SK cho người khác."))
+        panel.addView(text("Cảnh báo bảo mật: tài liệu VMOS khuyên không nhúng SK vào ứng dụng client. Khóa được mã hóa bằng Android Keystore nhưng vẫn có thể lộ khi thiết bị/root bị xâm nhập. Chỉ dùng khóa API riêng, ít quyền; môi trường production nên dùng proxy ký request ở server."))
         AlertDialog.Builder(this).setTitle("Kết nối VMOS OpenAPI")
             .setView(panel)
             .setNegativeButton("Đóng", null)
