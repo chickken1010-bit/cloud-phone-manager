@@ -627,7 +627,7 @@ class MainActivity : Activity() {
             addView(text("Chọn nhà cung cấp"))
             addView(providerSpinner)
             addView(enabled)
-            addView(text("Chọn một tài khoản làm master. Chỉ các tài khoản cùng nhà cung cấp mới nằm trong nhóm. Thao tác đồng bộ thật cần SDK hãng."))
+            addView(text("Chọn một tài khoản làm master. VMOS và VSPhone dùng H5 group-control; mỗi nhóm chỉ gồm thiết bị cùng hãng. UGPhone dùng group-control trong ứng dụng chính hãng."))
         }
         AlertDialog.Builder(this).setTitle("Nhóm đồng bộ theo hãng")
             .setView(panel)
