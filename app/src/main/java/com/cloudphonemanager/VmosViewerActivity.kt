@@ -78,7 +78,7 @@ class VmosViewerActivity : Activity() {
             <script type="module">
             const state=document.getElementById('state');
             try {
-              const mod=await import('https://esm.sh/armcloud-rtc');
+              const mod=await import('https://esm.sh/armcloud-rtc@1.7.3');
               const ArmcloudEngine=mod.ArmcloudEngine;
               const pads=$safePads;
               const groupControl=pads.length>1;
