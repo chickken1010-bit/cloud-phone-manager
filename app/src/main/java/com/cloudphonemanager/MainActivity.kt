@@ -86,6 +86,8 @@ class MainActivity : Activity() {
         }
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(button("Cấu hình API VMOS", { apiSettings() }))
+        root.addView(button("Điều khiển / đồng bộ VMOS", { vmosTouchControl() }))
         root.addView(button("Cài APK vào cloud phone", { installHelp() }))
         root.addView(button("Nhóm đồng bộ theo nhà cung cấp", { syncSettings() }))
         root.addView(text("Lưu ý: điều khiển màn hình/cài APK từ xa cần SDK/API chính thức của từng hãng.", 11f))
@@ -108,11 +110,13 @@ class MainActivity : Activity() {
             setText(existing?.password ?: "")
         }
         val portal = EditText(this).apply { hint = "Website riêng (nếu chọn Other)"; setText(existing?.customPortal ?: "") }
+        val padCode = EditText(this).apply { hint = "VMOS padCode (mã thiết bị, nếu có)"; setText(existing?.padCode ?: "") }
         layout.addView(text("Nhà cung cấp"))
         layout.addView(provider)
         layout.addView(user)
         layout.addView(pass)
         layout.addView(portal)
+        layout.addView(padCode)
         AlertDialog.Builder(this)
             .setTitle(if (existing == null) "Thêm tài khoản • ô ${slot + 1}" else "Sửa tài khoản • ô ${slot + 1}")
             .setView(layout)
@@ -134,7 +138,8 @@ class MainActivity : Activity() {
                             providerId = selected.id,
                             username = username,
                             password = password,
-                            customPortal = portal.text.toString().trim()
+                            customPortal = portal.text.toString().trim(),
+                            padCode = padCode.text.toString().trim()
                         )
                         accounts.removeAll { it.slot == slot }
                         accounts.add(newAccount)
@@ -176,6 +181,130 @@ class MainActivity : Activity() {
             startActivity(Intent(this, CloudPortalActivity::class.java).putExtra("portal_url", uri.toString()))
         } catch (_: Exception) {
             Toast.makeText(this, "Địa chỉ website không hợp lệ (cần HTTPS)", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun apiSettings() {
+        val current = ApiCredentialStore(this).load()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        val ak = EditText(this).apply { hint = "VMOS AccessKeyID (AK)"; setText(current?.accessKey ?: "") }
+        val sk = EditText(this).apply { hint = "VMOS SecretAccessKey (SK)"; inputType = 0x00000081; setText(current?.secretKey ?: "") }
+        panel.addView(text("Lấy AK/SK trong VMOS Cloud Console → Developer → API."))
+        panel.addView(ak)
+        panel.addView(sk)
+        panel.addView(text("Khóa API được mã hóa bằng Android Keystore trên điện thoại này. Không gửi AK/SK cho người khác."))
+        AlertDialog.Builder(this).setTitle("Kết nối VMOS OpenAPI")
+            .setView(panel)
+            .setNegativeButton("Đóng", null)
+            .setNeutralButton("Xóa khóa", null)
+            .setPositiveButton("Lưu", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                        ApiCredentialStore(this).clear()
+                        ak.setText("")
+                        sk.setText("")
+                        Toast.makeText(this, "Đã xóa khóa API đã lưu", Toast.LENGTH_SHORT).show()
+                    }
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val access = ak.text.toString().trim()
+                        val secret = sk.text.toString().trim()
+                        if (access.isBlank() || secret.isBlank()) {
+                            Toast.makeText(this, "Nhập đủ AK và SK", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        ApiCredentialStore(this).save(ApiCredentials(access, secret))
+                        dialog.dismiss()
+                        Toast.makeText(this, "Đã lưu khóa API VMOS mã hóa", Toast.LENGTH_LONG).show()
+                    }
+                }
+                dialog.show()
+            }
+    }
+
+    private fun withVmosApi(action: (VmosApiClient) -> Unit) {
+        val credentials = ApiCredentialStore(this).load()
+        if (credentials == null) {
+            Toast.makeText(this, "Cần cấu hình AK/SK VMOS trước", Toast.LENGTH_LONG).show()
+            apiSettings()
+            return
+        }
+        Thread {
+            try {
+                action(VmosApiClient(credentials))
+            } catch (error: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "VMOS API: ${error.message ?: "lỗi kết nối"}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun vmosTouchControl() {
+        val members = accounts.filter { it.providerId == "vmos" && it.padCode.isNotBlank() }.sortedBy { it.slot }
+        if (members.isEmpty()) {
+            Toast.makeText(this, "Thêm tài khoản VMOS và nhập padCode trong phần Sửa ô trước", Toast.LENGTH_LONG).show()
+            return
+        }
+        val prefs = SyncPreferences(this)
+        val savedMaster = prefs.master("vmos")
+        val master = members.firstOrNull { it.id == savedMaster } ?: members.first()
+        val targets = if (prefs.enabled("vmos")) {
+            members.filter { it.id != master.id }.plus(master)
+        } else listOf(master)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        val x = EditText(this).apply { hint = "X (0–1079)"; inputType = 2; setText("540") }
+        val y = EditText(this).apply { hint = "Y (0–1919)"; inputType = 2; setText("960") }
+        val width = EditText(this).apply { hint = "Chiều rộng thiết bị"; inputType = 2; setText("1080") }
+        val height = EditText(this).apply { hint = "Chiều cao thiết bị"; inputType = 2; setText("1920") }
+        panel.addView(text("Master: ô ${master.slot + 1}. Đích: ${targets.size} máy VMOS cùng nhóm."))
+        panel.addView(x); panel.addView(y); panel.addView(width); panel.addView(height)
+        val dialog = AlertDialog.Builder(this).setTitle("Điều khiển VMOS")
+            .setView(panel).setNegativeButton("Đóng", null).setPositiveButton("Chạm", null)
+            .setNeutralButton("Vuốt xuống", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                sendVmosTouch(targets, width, height, x.text.toString(), y.text.toString(), false)
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                sendVmosTouch(targets, width, height, x.text.toString(), y.text.toString(), true)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun sendVmosTouch(
+        targets: List<CloudAccount>, widthField: EditText, heightField: EditText,
+        xField: String, yField: String, swipe: Boolean
+    ) {
+        val w = widthField.text.toString().toIntOrNull() ?: 1080
+        val h = heightField.text.toString().toIntOrNull() ?: 1920
+        val x = xField.toIntOrNull() ?: 0
+        val y = yField.toIntOrNull() ?: 0
+        if (w !in 1..10000 || h !in 1..10000 || x !in 0 until w || y !in 0 until h) {
+            Toast.makeText(this, "Tọa độ hoặc kích thước không hợp lệ", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val positions = org.json.JSONArray()
+        if (swipe) {
+            positions.put(org.json.JSONObject().put("actionType", 0).put("x", x).put("y", y).put("nextPositionWaitTime", 20))
+            positions.put(org.json.JSONObject().put("actionType", 2).put("x", x).put("y", (y + h / 3).coerceAtMost(h - 1)).put("nextPositionWaitTime", 80))
+            positions.put(org.json.JSONObject().put("actionType", 1).put("x", x).put("y", (y + h / 3).coerceAtMost(h - 1)))
+        } else {
+            positions.put(org.json.JSONObject().put("actionType", 0).put("x", x).put("y", y).put("nextPositionWaitTime", 20))
+            positions.put(org.json.JSONObject().put("actionType", 1).put("x", x).put("y", y))
+        }
+        withVmosApi { api ->
+            api.simulateTouch(targets.map { it.padCode }, w, h, positions)
+            runOnUiThread {
+                Toast.makeText(this, "Đã gửi thao tác ${if (swipe) "vuốt" else "chạm"} tới ${targets.size} máy VMOS", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
