@@ -19,7 +19,7 @@ Android app for managing cloud-phone accounts and provider-specific remote-contr
 3. Use Lấy danh sách thiết bị VMOS to import devices into slots. Imported devices are API-only entries and do not require the website login password.
 4. Open a VMOS slot to request a temporary SDK token and connect through the H5 SDK.
 5. Enable the VMOS sync group and choose a master to use H5 multi-control. Touch synchronization is restricted to VMOS devices only.
-6. For direct APK installation, choose a VMOS slot and a direct HTTPS .apk URL.
+6. For direct APK installation, choose a VMOS slot, a direct HTTPS .apk URL and the Android package name (for example com.example.app).
 
 Security note: VMOS documentation explicitly says not to expose the SecretAccessKey in browser/client apps. This personal-use build stores AK/SK encrypted with Android Keystore, but a rooted/compromised device or runtime inspection can still expose a key while it is in use. Use a dedicated least-privilege API key and revoke it if the device is lost. A server-side signing proxy is the recommended production architecture.
 
@@ -27,7 +27,7 @@ Security note: VMOS documentation explicitly says not to expose the SecretAccess
 VSPhone has a separate OpenAPI and H5 SDK. Configure its own AK/SK in Cấu hình API VSPhone, then import devices into slots. The app can request a temporary SDK token for single-device streaming/control, send touch events to a same-brand VSPhone group, and submit direct APK install tasks (requires a direct APK URL and Android package name). VSPhone API scope still does not expose every operation available on its website. VMOS credentials and calls are kept separate.
 
 ### UGPhone / Other
-Portal launch and account organization are available. Automatic login, screen streaming, remote installation and touch sync are not claimed without a supported public SDK/API.
+Portal launch and account organization are available. UgPhone's own product materials describe multi-instance operation and synchronized group control in its native clients, but this build has not found a public developer API/SDK for external integration. Use the native UgPhone client for its group-control feature; this app does not fake or cross-wire it. Automatic login and remote installation are not claimed.
 
 ## Build and checks
 - GitHub Actions builds the debug APK with JDK 17 / Gradle.
