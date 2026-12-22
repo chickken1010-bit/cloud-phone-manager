@@ -169,6 +169,17 @@ class MainActivity : Activity() {
     }
 
     private fun openPortal(account: CloudAccount) {
+        if (account.providerId == "vmos" && account.padCode.isNotBlank() && ApiCredentialStore(this).load() != null) {
+            withVmosApi { api ->
+                val token = api.getSdkToken(account.padCode)
+                runOnUiThread {
+                    startActivity(Intent(this, VmosViewerActivity::class.java)
+                        .putExtra("sdk_token", token)
+                        .putExtra("pad_code", account.padCode))
+                }
+            }
+            return
+        }
         val info = ProviderRegistry.byId(account.providerId)
         val target = if (account.providerId == "other") account.customPortal else info.portal.orEmpty()
         if (target.isBlank()) {
@@ -327,6 +338,18 @@ class MainActivity : Activity() {
         panel.addView(text("Thiết bị đích"))
         panel.addView(target)
         panel.addView(url)
+        panel.addView(button("Cài trực tiếp qua VMOS API", {
+            val selected = accounts.sortedBy { it.slot }.getOrNull(target.selectedItemPosition)
+            val link = url.text.toString().trim()
+            if (selected == null || selected.providerId != "vmos" || selected.padCode.isBlank()) {
+                Toast.makeText(this, "Chọn tài khoản VMOS có padCode", Toast.LENGTH_LONG).show()
+            } else {
+                withVmosApi { api ->
+                    api.installApk(listOf(selected.padCode), link)
+                    runOnUiThread { Toast.makeText(this, "VMOS đã nhận lệnh cài APK cho ô ${selected.slot + 1}", Toast.LENGTH_LONG).show() }
+                }
+            }
+        }))
         AlertDialog.Builder(this).setTitle("Gửi link APK")
             .setMessage("Chọn cloud phone và nhập link HTTPS trực tiếp tới file APK. Link được sao chép để bạn dán vào trình duyệt/công cụ cài đặt bên trong cloud phone. Chưa có API cài từ xa thống nhất giữa các hãng.")
             .setView(panel)
