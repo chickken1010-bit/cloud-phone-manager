@@ -88,6 +88,9 @@ class MainActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(button("Cấu hình API VMOS", { apiSettings() }))
         root.addView(button("Lấy danh sách thiết bị VMOS", { importVmosDevices() }))
+        root.addView(button("Cấu hình API VSPhone", { vsphoneApiSettings() }))
+        root.addView(button("Lấy danh sách thiết bị VSPhone", { importVsphoneDevices() }))
+        root.addView(button("Điều khiển / đồng bộ VSPhone", { vsphoneTouchControl() }))
         root.addView(button("Điều khiển / đồng bộ VMOS", { vmosTouchControl() }))
         root.addView(button("Cài APK vào cloud phone", { installHelp() }))
         root.addView(button("Nhóm đồng bộ theo nhà cung cấp", { syncSettings() }))
@@ -129,7 +132,7 @@ class MainActivity : Activity() {
                         val username = user.text.toString().trim()
                         val password = pass.text.toString()
                         val selected = ProviderRegistry.all[provider.selectedItemPosition]
-                        if (username.isBlank() || (password.isBlank() && !(selected.id == "vmos" && padCode.text.toString().isNotBlank()))) {
+                        if (username.isBlank() || (password.isBlank() && !(selected.id in listOf("vmos", "vsphone") && padCode.text.toString().isNotBlank()))) {
                             Toast.makeText(this, "Nhập tên tài khoản; mật khẩu có thể bỏ trống nếu dùng VMOS padCode/API", Toast.LENGTH_LONG).show()
                             return@setOnClickListener
                         }
@@ -170,6 +173,18 @@ class MainActivity : Activity() {
     }
 
     private fun openPortal(account: CloudAccount) {
+        if (account.providerId == "vsphone" && account.padCode.isNotBlank() && ApiCredentialStore(this).load("vsphone") != null) {
+            withVsphoneApi { api ->
+                val token = api.getSdkToken(account.padCode)
+                runOnUiThread {
+                    startActivity(Intent(this, VmosViewerActivity::class.java)
+                        .putExtra("sdk_token", token)
+                        .putExtra("pad_code", account.padCode)
+                        .putStringArrayListExtra("pad_codes", arrayListOf(account.padCode)))
+                }
+            }
+            return
+        }
         if (account.providerId == "vmos" && account.padCode.isNotBlank() && ApiCredentialStore(this).load() != null) {
             val prefs = SyncPreferences(this)
             val group = accounts.filter { it.providerId == "vmos" && it.padCode.isNotBlank() }
@@ -203,6 +218,116 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             Toast.makeText(this, "Địa chỉ website không hợp lệ (cần HTTPS)", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun withVsphoneApi(action: (VsphoneApiClient) -> Unit) {
+        val credentials = ApiCredentialStore(this).load("vsphone")
+        if (credentials == null) {
+            Toast.makeText(this, "Cần cấu hình AK/SK VSPhone trước", Toast.LENGTH_LONG).show()
+            vsphoneApiSettings()
+            return
+        }
+        Thread {
+            try { action(VsphoneApiClient(credentials)) }
+            catch (error: Exception) {
+                runOnUiThread { Toast.makeText(this, "VSPhone API: ${error.message ?: "lỗi kết nối"}", Toast.LENGTH_LONG).show() }
+            }
+        }.start()
+    }
+
+    private fun vsphoneApiSettings() {
+        val current = ApiCredentialStore(this).load("vsphone")
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        val ak = EditText(this).apply { hint = "VSPhone AccessKeyID (AK)"; setText(current?.accessKey ?: "") }
+        val sk = EditText(this).apply { hint = "VSPhone SecretAccessKey (SK)"; inputType = 0x00000081; setText(current?.secretKey ?: "") }
+        panel.addView(text("Lấy AK/SK trong VSPhone → Developer → API."))
+        panel.addView(ak); panel.addView(sk)
+        panel.addView(text("Khóa được mã hóa bằng Android Keystore. Tài liệu hãng khuyên không nhúng SK trong ứng dụng client; dùng khóa riêng, ít quyền và proxy server cho môi trường production."))
+        AlertDialog.Builder(this).setTitle("Kết nối VSPhone OpenAPI").setView(panel)
+            .setNegativeButton("Đóng", null).setNeutralButton("Xóa khóa", null).setPositiveButton("Lưu", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                        ApiCredentialStore(this).clear("vsphone"); ak.setText(""); sk.setText("")
+                    }
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val access = ak.text.toString().trim()
+                        val secret = sk.text.toString().trim()
+                        if (access.isBlank() || secret.isBlank()) {
+                            Toast.makeText(this, "Nhập đủ AK và SK", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        ApiCredentialStore(this).save(ApiCredentials(access, secret), "vsphone")
+                        dialog.dismiss()
+                        Toast.makeText(this, "Đã lưu khóa API VSPhone mã hóa", Toast.LENGTH_LONG).show()
+                    }
+                }
+                dialog.show()
+            }
+    }
+
+    private fun importVsphoneDevices() {
+        withVsphoneApi { api ->
+            val devices = api.listDevices()
+            runOnUiThread {
+                if (devices.isEmpty()) {
+                    Toast.makeText(this, "VSPhone API không trả về thiết bị nào", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                val labels = devices.map { "${it.name} • ${it.padCode} • trạng thái ${it.status}" }.toTypedArray()
+                AlertDialog.Builder(this).setTitle("Chọn thiết bị VSPhone").setItems(labels) { _, index ->
+                    val device = devices[index]
+                    val slots = (0 until 80).map { slot ->
+                        val existing = accounts.firstOrNull { it.slot == slot }
+                        if (existing == null) "Ô ${slot + 1} • trống"
+                        else "Ô ${slot + 1} • ${ProviderRegistry.byId(existing.providerId).title} • ${existing.username}"
+                    }.toTypedArray()
+                    AlertDialog.Builder(this).setTitle("Gán ${device.name} vào ô nào?").setItems(slots) { _, slot ->
+                        val existing = accounts.firstOrNull { it.slot == slot }
+                        val updated = if (existing == null) CloudAccount(slot = slot, providerId = "vsphone", username = device.name, password = "", padCode = device.padCode)
+                            else existing.copy(padCode = device.padCode, providerId = "vsphone")
+                        accounts.removeAll { it.slot == slot }; accounts.add(updated); persist(); render()
+                    }.show()
+                }.setNegativeButton("Hủy", null).show()
+            }
+        }
+    }
+
+    private fun vsphoneTouchControl() {
+        val members = accounts.filter { it.providerId == "vsphone" && it.padCode.isNotBlank() }.sortedBy { it.slot }
+        if (members.isEmpty()) {
+            Toast.makeText(this, "Nhập padCode VSPhone hoặc đồng bộ danh sách thiết bị trước", Toast.LENGTH_LONG).show()
+            return
+        }
+        val prefs = SyncPreferences(this)
+        val savedMaster = prefs.master("vsphone")
+        val master = members.firstOrNull { it.id == savedMaster } ?: members.first()
+        val targets = if (prefs.enabled("vsphone")) members else listOf(master)
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        val x = EditText(this).apply { hint = "X"; inputType = 2; setText("540") }
+        val y = EditText(this).apply { hint = "Y"; inputType = 2; setText("960") }
+        val width = EditText(this).apply { hint = "Chiều rộng"; inputType = 2; setText("1080") }
+        val height = EditText(this).apply { hint = "Chiều cao"; inputType = 2; setText("1920") }
+        panel.addView(text("Master ô ${master.slot + 1} • ${targets.size} thiết bị VSPhone cùng nhóm"))
+        panel.addView(x); panel.addView(y); panel.addView(width); panel.addView(height)
+        AlertDialog.Builder(this).setTitle("Điều khiển VSPhone").setView(panel)
+            .setNegativeButton("Đóng", null).setPositiveButton("Chạm") { _, _ ->
+                val w = width.text.toString().toIntOrNull() ?: 1080
+                val h = height.text.toString().toIntOrNull() ?: 1920
+                val px = x.text.toString().toIntOrNull() ?: 0
+                val py = y.text.toString().toIntOrNull() ?: 0
+                if (w !in 1..10000 || h !in 1..10000 || px !in 0 until w || py !in 0 until h) {
+                    Toast.makeText(this, "Tọa độ hoặc kích thước không hợp lệ", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val positions = org.json.JSONArray()
+                    .put(org.json.JSONObject().put("actionType", 0).put("x", px).put("y", py).put("nextPositionWaitTime", 20))
+                    .put(org.json.JSONObject().put("actionType", 1).put("x", px).put("y", py))
+                withVsphoneApi { api ->
+                    api.simulateTouch(targets.map { it.padCode }, w, h, positions)
+                    runOnUiThread { Toast.makeText(this, "Đã gửi chạm tới ${targets.size} máy VSPhone", Toast.LENGTH_LONG).show() }
+                }
+            }.show()
     }
 
     private fun importVmosDevices() {
@@ -381,6 +506,23 @@ class MainActivity : Activity() {
         panel.addView(text("Thiết bị đích"))
         panel.addView(target)
         panel.addView(url)
+        panel.addView(button("Cài trực tiếp qua VSPhone API", {
+            val selected = accounts.sortedBy { it.slot }.getOrNull(target.selectedItemPosition)
+            val link = url.text.toString().trim()
+            if (selected == null || selected.providerId != "vsphone" || selected.padCode.isBlank()) {
+                Toast.makeText(this, "Chọn tài khoản VSPhone có padCode", Toast.LENGTH_LONG).show()
+            } else {
+                val packageField = EditText(this).apply { hint = "Tên gói, ví dụ com.example.app" }
+                AlertDialog.Builder(this).setTitle("Tên gói APK").setView(packageField)
+                    .setNegativeButton("Hủy", null)
+                    .setPositiveButton("Cài") { _, _ ->
+                        withVsphoneApi { api ->
+                            api.installApk(listOf(selected.padCode), link, packageField.text.toString().trim())
+                            runOnUiThread { Toast.makeText(this, "VSPhone đã nhận lệnh cài APK cho ô ${selected.slot + 1}", Toast.LENGTH_LONG).show() }
+                        }
+                    }.show()
+            }
+        }))
         panel.addView(button("Cài trực tiếp qua VMOS API", {
             val selected = accounts.sortedBy { it.slot }.getOrNull(target.selectedItemPosition)
             val link = url.text.toString().trim()
