@@ -1,7 +1,7 @@
 package com.cloudphonemanager
 
-import org.json.JSONArray
-import org.json.JSONObject
+import java.net.URLDecoder
+import java.net.URLEncoder
 import java.util.UUID
 
 data class CloudAccount(
@@ -14,33 +14,39 @@ data class CloudAccount(
 )
 
 object AccountCodec {
-    fun encode(items: List<CloudAccount>): String {
-        val array = JSONArray()
-        items.forEach {
-            array.put(JSONObject().apply {
-                put("id", it.id)
-                put("slot", it.slot)
-                put("providerId", it.providerId)
-                put("username", it.username)
-                put("password", it.password)
-                put("customPortal", it.customPortal)
-            })
-        }
-        return array.toString()
+    private fun escape(value: String): String = URLEncoder.encode(value, "UTF-8")
+    private fun unescape(value: String): String = URLDecoder.decode(value, "UTF-8")
+
+    fun encode(items: List<CloudAccount>): String = items.joinToString("\n") { account ->
+        listOf(
+            account.id,
+            account.slot.toString(),
+            account.providerId,
+            account.username,
+            account.password,
+            account.customPortal
+        ).joinToString("|") { escape(it) }
     }
 
     fun decode(raw: String): List<CloudAccount> {
-        val array = JSONArray(raw)
-        return (0 until array.length()).map { i ->
-            val o = array.getJSONObject(i)
-            CloudAccount(
-                id = o.optString("id"),
-                slot = o.optInt("slot"),
-                providerId = o.optString("providerId"),
-                username = o.optString("username"),
-                password = o.optString("password"),
-                customPortal = o.optString("customPortal")
-            )
-        }.filter { it.slot in 0 until 80 }
+        if (raw.isBlank()) return emptyList()
+        return raw.lineSequence().mapNotNull { line ->
+            try {
+                val fields = line.split("|")
+                if (fields.size != 6) return@mapNotNull null
+                val slot = unescape(fields[1]).toIntOrNull() ?: return@mapNotNull null
+                if (slot !in 0 until 80) return@mapNotNull null
+                CloudAccount(
+                    id = unescape(fields[0]),
+                    slot = slot,
+                    providerId = unescape(fields[2]),
+                    username = unescape(fields[3]),
+                    password = unescape(fields[4]),
+                    customPortal = unescape(fields[5])
+                )
+            } catch (_: Exception) {
+                null
+            }
+        }.toList()
     }
 }
