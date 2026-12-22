@@ -44,60 +44,115 @@ class MainActivity : Activity() {
         Button(this).apply { text = label; setOnClickListener { action() } }
 
     private fun render() {
+        val bg = 0xFF0B1220.toInt()
+        val surface = 0xFF151F31.toInt()
+        val muted = 0xFF9AA9BE.toInt()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            setBackgroundColor(0xFFF5F7FA.toInt())
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            setBackgroundColor(bg)
         }
-        val header = text("Cloud Phone Manager", 23f, true)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(button("☰", { showAppMenu() }), LinearLayout.LayoutParams(dp(52), dp(48)))
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heading.addView(TextView(this).apply { text = "Cloud Phone Manager"; textSize = 21f; setTextColor(0xFFF4F7FC.toInt()); setTypeface(typeface, Typeface.BOLD) })
+        heading.addView(TextView(this).apply { text = "QUẢN LÝ CLOUD PHONE"; textSize = 10f; setTextColor(muted) })
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(button("⋮", { showAppMenu() }))
         root.addView(header)
-        root.addView(text("Quản lý 80 ô tài khoản • mật khẩu được mã hóa trên thiết bị", 12f))
-        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        nav.addView(button("‹", { page = (page - 1).coerceAtLeast(0); render() }))
-        pageLabel = text("Trang ${page + 1}/$pageCount", 16f, true)
-        nav.addView(pageLabel)
-        nav.addView(button("›", { page = (page + 1).coerceAtMost(pageCount - 1); render() }))
-        root.addView(nav)
-
+        val connected = accounts.count { it.padCode.isNotBlank() }
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setBackgroundColor(surface)
+        }
+        summary.addView(statBlock("80", "Ô tài khoản"), LinearLayout.LayoutParams(0, -2, 1f))
+        summary.addView(statBlock(accounts.size.toString(), "Đã lưu"), LinearLayout.LayoutParams(0, -2, 1f))
+        summary.addView(statBlock(connected.toString(), "Có mã máy"), LinearLayout.LayoutParams(0, -2, 1f))
+        val summaryParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(12) }
+        root.addView(summary, summaryParams)
+        val pageBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        pageBar.addView(button("‹", { page = (page - 1).coerceAtLeast(0); render() }))
+        pageLabel = TextView(this).apply { text = "Trang ${page + 1} / $pageCount"; textSize = 16f; setTextColor(0xFFF4F7FC.toInt()); gravity = Gravity.CENTER; setTypeface(typeface, Typeface.BOLD) }
+        pageBar.addView(pageLabel, LinearLayout.LayoutParams(0, -2, 1f))
+        pageBar.addView(button("›", { page = (page + 1).coerceAtMost(pageCount - 1); render() }))
+        root.addView(pageBar)
         val scroll = ScrollView(this)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         for (slot in page * 4 until page * 4 + 4) {
             val account = accounts.firstOrNull { it.slot == slot }
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                setBackgroundColor(0xFFFFFFFF.toInt())
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                setBackgroundColor(surface)
                 elevation = dp(2).toFloat()
             }
-            card.addView(text("Ô ${slot + 1}", 17f, true))
+            val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            titleRow.addView(TextView(this).apply { text = "THIẾT BỊ ${slot + 1}"; textSize = 12f; setTextColor(muted); setTypeface(typeface, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+            titleRow.addView(TextView(this).apply {
+                text = if (account == null) "TRỐNG" else if (account.padCode.isNotBlank()) "ĐÃ LIÊN KẾT" else "ĐÃ LƯU"
+                textSize = 10f; setTextColor(if (account == null) muted else 0xFF65D6A6.toInt())
+            })
+            card.addView(titleRow)
             if (account == null) {
-                card.addView(text("Chưa có tài khoản", 13f))
-                card.addView(button("＋ Thêm tài khoản", { editAccount(slot, null) }))
+                card.addView(TextView(this).apply { text = "Chưa thêm cloud phone"; textSize = 15f; setTextColor(0xFFE8EEF7.toInt()); setPadding(0, dp(10), 0, dp(8)) })
+                card.addView(button("＋ Thêm thiết bị", { editAccount(slot, null) }))
             } else {
-                card.addView(text("${ProviderRegistry.byId(account.providerId).title} • ${account.username}", 14f))
-                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                actions.addView(button("Mở cloud", { openPortal(account) }))
-                actions.addView(button("Sửa", { editAccount(slot, account) }))
-                actions.addView(button("Xóa", { deleteAccount(account) }))
+                card.addView(TextView(this).apply { text = account.username; textSize = 18f; setTextColor(0xFFF4F7FC.toInt()); setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(8), 0, dp(2)) })
+                card.addView(TextView(this).apply { text = ProviderRegistry.byId(account.providerId).title + if (account.padCode.isNotBlank()) " • Mã máy đã lưu" else " • Chưa liên kết API"; textSize = 12f; setTextColor(muted) })
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                actions.addView(button("MỞ CLOUD", { openPortal(account) }), LinearLayout.LayoutParams(0, dp(48), 1f))
+                actions.addView(button("SỬA", { editAccount(slot, account) }))
+                actions.addView(button("⋯", {
+                    AlertDialog.Builder(this@MainActivity).setItems(arrayOf("Mở cloud", "Sửa thiết bị", "Xóa thiết bị")) { _, which ->
+                        when (which) { 0 -> openPortal(account); 1 -> editAccount(slot, account); 2 -> deleteAccount(account) }
+                    }.show()
+                }))
                 card.addView(actions)
             }
-            val params = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
-            list.addView(card, params)
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
         }
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(button("Cấu hình API VMOS", { apiSettings() }))
-        root.addView(button("Lấy danh sách thiết bị VMOS", { importVmosDevices() }))
-        root.addView(button("Cấu hình API VSPhone", { vsphoneApiSettings() }))
-        root.addView(button("Lấy danh sách thiết bị VSPhone", { importVsphoneDevices() }))
-        root.addView(button("Điều khiển / đồng bộ VSPhone", { vsphoneTouchControl() }))
-        root.addView(button("Điều khiển / đồng bộ VMOS", { vmosTouchControl() }))
-        root.addView(button("Cài APK vào cloud phone", { installHelp() }))
-        root.addView(button("Nhóm đồng bộ theo nhà cung cấp", { syncSettings() }))
-        root.addView(text("VMOS và VSPhone có API riêng để kết nối/điều khiển/cài APK sau khi cấu hình AK/SK + padCode. UGPhone/Other hiện mở cổng web.", 11f))
+        root.addView(TextView(this).apply { text = "VMOS  •  VSPHONE  •  UGPHONE  •  OTHER"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(muted); setPadding(0, dp(10), 0, dp(2)) })
         setContentView(root)
     }
 
+    private fun statBlock(value: String, label: String): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(TextView(this@MainActivity).apply { text = value; textSize = 22f; setTextColor(0xFF83AFFF.toInt()); setTypeface(typeface, Typeface.BOLD) })
+        addView(TextView(this@MainActivity).apply { text = label; textSize = 10f; setTextColor(0xFF9AA9BE.toInt()) })
+    }
+
+    private fun showAppMenu() {
+        val items = arrayOf(
+            "Tổng quan / thiết bị",
+            "Cài APK vào cloud phone",
+            "Nhóm đồng bộ theo nhà cung cấp",
+            "Cấu hình API VMOS",
+            "Lấy danh sách thiết bị VMOS",
+            "Cấu hình API VSPhone",
+            "Lấy danh sách thiết bị VSPhone",
+            "Điều khiển / đồng bộ VMOS",
+            "Điều khiển / đồng bộ VSPhone"
+        )
+        AlertDialog.Builder(this).setTitle("☰  MENU QUẢN LÝ").setItems(items) { _, which ->
+            when (which) {
+                0 -> render()
+                1 -> installHelp()
+                2 -> syncSettings()
+                3 -> apiSettings()
+                4 -> importVmosDevices()
+                5 -> vsphoneApiSettings()
+                6 -> importVsphoneDevices()
+                7 -> vmosTouchControl()
+                8 -> vsphoneTouchControl()
+            }
+        }.setNegativeButton("Đóng", null).show()
+    }
     private fun editAccount(slot: Int, existing: CloudAccount?) {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
