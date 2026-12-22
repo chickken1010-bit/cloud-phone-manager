@@ -32,7 +32,7 @@ class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun text(value: String, size: Float = 15f, bold: Boolean = false): TextView =
-        TextView(this).apply {
+        TextView(this@MainActivity).apply {
             text = value
             textSize = size
             setTextColor(0xFF182230.toInt())
@@ -58,8 +58,8 @@ class MainActivity : Activity() {
         }
         header.addView(button("☰", { showAppMenu() }), LinearLayout.LayoutParams(dp(52), dp(48)))
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        heading.addView(TextView(this).apply { text = "Cloud Phone Manager"; textSize = 21f; setTextColor(0xFFF4F7FC.toInt()); setTypeface(typeface, Typeface.BOLD) })
-        heading.addView(TextView(this).apply { text = "QUẢN LÝ CLOUD PHONE"; textSize = 10f; setTextColor(muted) })
+        heading.addView(TextView(this@MainActivity).apply { text = "Cloud Phone Manager"; textSize = 21f; setTextColor(0xFFF4F7FC.toInt()); setTypeface(typeface, Typeface.BOLD) })
+        heading.addView(TextView(this@MainActivity).apply { text = "QUẢN LÝ CLOUD PHONE"; textSize = 10f; setTextColor(muted) })
         header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(button("⋮", { showAppMenu() }))
         root.addView(header)
@@ -76,7 +76,7 @@ class MainActivity : Activity() {
         root.addView(summary, summaryParams)
         val pageBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         pageBar.addView(button("‹", { page = (page - 1).coerceAtLeast(0); render() }))
-        pageLabel = TextView(this).apply { text = "Trang ${page + 1} / $pageCount"; textSize = 16f; setTextColor(0xFFF4F7FC.toInt()); gravity = Gravity.CENTER; setTypeface(typeface, Typeface.BOLD) }
+        pageLabel = TextView(this@MainActivity).apply { text = "Trang ${page + 1} / $pageCount"; textSize = 16f; setTextColor(0xFFF4F7FC.toInt()); gravity = Gravity.CENTER; setTypeface(typeface, Typeface.BOLD) }
         pageBar.addView(pageLabel, LinearLayout.LayoutParams(0, -2, 1f))
         pageBar.addView(button("›", { page = (page + 1).coerceAtMost(pageCount - 1); render() }))
         root.addView(pageBar)
@@ -91,18 +91,18 @@ class MainActivity : Activity() {
                 elevation = dp(2).toFloat()
             }
             val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            titleRow.addView(TextView(this).apply { text = "THIẾT BỊ ${slot + 1}"; textSize = 12f; setTextColor(muted); setTypeface(typeface, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
-            titleRow.addView(TextView(this).apply {
+            titleRow.addView(TextView(this@MainActivity).apply { text = "THIẾT BỊ ${slot + 1}"; textSize = 12f; setTextColor(muted); setTypeface(typeface, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+            titleRow.addView(TextView(this@MainActivity).apply {
                 text = if (account == null) "TRỐNG" else if (account.padCode.isNotBlank()) "ĐÃ LIÊN KẾT" else "ĐÃ LƯU"
                 textSize = 10f; setTextColor(if (account == null) muted else 0xFF65D6A6.toInt())
             })
             card.addView(titleRow)
             if (account == null) {
-                card.addView(TextView(this).apply { text = "Chưa thêm cloud phone"; textSize = 15f; setTextColor(0xFFE8EEF7.toInt()); setPadding(0, dp(10), 0, dp(8)) })
+                card.addView(TextView(this@MainActivity).apply { text = "Chưa thêm cloud phone"; textSize = 15f; setTextColor(0xFFE8EEF7.toInt()); setPadding(0, dp(10), 0, dp(8)) })
                 card.addView(button("＋ Thêm thiết bị", { editAccount(slot, null) }))
             } else {
-                card.addView(TextView(this).apply { text = account.username; textSize = 18f; setTextColor(0xFFF4F7FC.toInt()); setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(8), 0, dp(2)) })
-                card.addView(TextView(this).apply { text = ProviderRegistry.byId(account.providerId).title + if (account.padCode.isNotBlank()) " • Mã máy đã lưu" else " • Chưa liên kết API"; textSize = 12f; setTextColor(muted) })
+                card.addView(TextView(this@MainActivity).apply { text = account.username; textSize = 18f; setTextColor(0xFFF4F7FC.toInt()); setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(8), 0, dp(2)) })
+                card.addView(TextView(this@MainActivity).apply { text = ProviderRegistry.byId(account.providerId).title + if (account.padCode.isNotBlank()) " • Mã máy đã lưu" else " • Chưa liên kết API"; textSize = 12f; setTextColor(muted) })
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 actions.addView(button("MỞ CLOUD", { openPortal(account) }), LinearLayout.LayoutParams(0, dp(48), 1f))
                 actions.addView(button("SỬA", { editAccount(slot, account) }))
@@ -117,7 +117,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(TextView(this).apply { text = "VMOS  •  VSPHONE  •  UGPHONE  •  OTHER"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(muted); setPadding(0, dp(10), 0, dp(2)) })
+        root.addView(TextView(this@MainActivity).apply { text = "VMOS  •  VSPHONE  •  UGPHONE  •  OTHER"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(muted); setPadding(0, dp(10), 0, dp(2)) })
         setContentView(root)
     }
 
