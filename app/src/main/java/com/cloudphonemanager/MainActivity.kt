@@ -1,0 +1,228 @@
+package com.cloudphonemanager
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import java.net.URL
+
+class MainActivity : Activity() {
+    private lateinit var store: SecureAccountStore
+    private var accounts = mutableListOf<CloudAccount>()
+    private var page = 0
+    private val pageCount = 20
+    private lateinit var root: LinearLayout
+    private lateinit var pageLabel: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = SecureAccountStore(this)
+        accounts = store.load().toMutableList()
+        render()
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun text(value: String, size: Float = 15f, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(0xFF182230.toInt())
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+        }
+
+    private fun button(label: String, action: () -> Unit): Button =
+        Button(this).apply { text = label; setOnClickListener { action() } }
+
+    private fun render() {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setBackgroundColor(0xFFF5F7FA.toInt())
+        }
+        val header = text("Cloud Phone Manager", 23f, true)
+        root.addView(header)
+        root.addView(text("Quản lý 80 ô tài khoản • mật khẩu được mã hóa trên thiết bị", 12f))
+        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        nav.addView(button("‹", { page = (page - 1).coerceAtLeast(0); render() }))
+        pageLabel = text("Trang ${page + 1}/$pageCount", 16f, true)
+        nav.addView(pageLabel)
+        nav.addView(button("›", { page = (page + 1).coerceAtMost(pageCount - 1); render() }))
+        root.addView(nav)
+
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (slot in page * 4 until page * 4 + 4) {
+            val account = accounts.firstOrNull { it.slot == slot }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setBackgroundColor(0xFFFFFFFF.toInt())
+                elevation = dp(2).toFloat()
+            }
+            card.addView(text("Ô ${slot + 1}", 17f, true))
+            if (account == null) {
+                card.addView(text("Chưa có tài khoản", 13f))
+                card.addView(button("＋ Thêm tài khoản", { editAccount(slot, null) }))
+            } else {
+                card.addView(text("${ProviderRegistry.byId(account.providerId).title} • ${account.username}", 14f))
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(button("Mở cổng", { openPortal(account) }))
+                actions.addView(button("Sửa", { editAccount(slot, account) }))
+                actions.addView(button("Xóa", { deleteAccount(account) }))
+                card.addView(actions)
+            }
+            val params = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
+            list.addView(card, params)
+        }
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(button("Cài APK vào cloud phone", { installHelp() }))
+        root.addView(button("Nhóm đồng bộ theo nhà cung cấp", { syncSettings() }))
+        root.addView(text("Lưu ý: điều khiển màn hình/cài APK từ xa cần SDK/API chính thức của từng hãng.", 11f))
+        setContentView(root)
+    }
+
+    private fun editAccount(slot: Int, existing: CloudAccount?) {
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        val provider = Spinner(this)
+        val providerNames = ProviderRegistry.all.map { it.title }
+        provider.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, providerNames)
+        provider.setSelection(ProviderRegistry.all.indexOfFirst { it.id == existing?.providerId }.coerceAtLeast(0))
+        val user = EditText(this).apply { hint = "Tài khoản / email"; setText(existing?.username ?: "") }
+        val pass = EditText(this).apply {
+            hint = "Mật khẩu"
+            inputType = 0x00000081
+            setText(existing?.password ?: "")
+        }
+        val portal = EditText(this).apply { hint = "Website riêng (nếu chọn Other)"; setText(existing?.customPortal ?: "") }
+        layout.addView(text("Nhà cung cấp"))
+        layout.addView(provider)
+        layout.addView(user)
+        layout.addView(pass)
+        layout.addView(portal)
+        AlertDialog.Builder(this)
+            .setTitle(if (existing == null) "Thêm tài khoản • ô ${slot + 1}" else "Sửa tài khoản • ô ${slot + 1}")
+            .setView(layout)
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Lưu", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val username = user.text.toString().trim()
+                        val password = pass.text.toString()
+                        if (username.isBlank() || password.isBlank()) {
+                            Toast.makeText(this, "Nhập tài khoản và mật khẩu", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        val selected = ProviderRegistry.all[provider.selectedItemPosition]
+                        val newAccount = CloudAccount(
+                            id = existing?.id ?: java.util.UUID.randomUUID().toString(),
+                            slot = slot,
+                            providerId = selected.id,
+                            username = username,
+                            password = password,
+                            customPortal = portal.text.toString().trim()
+                        )
+                        accounts.removeAll { it.slot == slot }
+                        accounts.add(newAccount)
+                        persist()
+                        dialog.dismiss()
+                        render()
+                    }
+                }
+                dialog.show()
+            }
+    }
+
+    private fun deleteAccount(account: CloudAccount) {
+        AlertDialog.Builder(this).setTitle("Xóa tài khoản?")
+            .setMessage("Xóa dữ liệu đã lưu ở ô ${account.slot + 1}?")
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Xóa") { _, _ ->
+                accounts.removeAll { it.id == account.id }
+                persist()
+                render()
+            }.show()
+    }
+
+    private fun persist() {
+        store.save(accounts)
+        Toast.makeText(this, "Đã lưu an toàn trên thiết bị", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openPortal(account: CloudAccount) {
+        val info = ProviderRegistry.byId(account.providerId)
+        val target = if (account.providerId == "other") account.customPortal else info.portal.orEmpty()
+        if (target.isBlank()) {
+            Toast.makeText(this, "Chưa có website cho nhà cung cấp này", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            val uri = Uri.parse(target)
+            if (uri.scheme != "https") throw IllegalArgumentException()
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Địa chỉ website không hợp lệ (cần HTTPS)", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun installHelp() {
+        val url = EditText(this).apply { hint = "https://.../application.apk" }
+        AlertDialog.Builder(this).setTitle("Gửi link APK")
+            .setMessage("Nhập link HTTPS trực tiếp tới file APK. Ứng dụng sẽ sao chép link để bạn mở trong giao diện cloud phone của nhà cung cấp. Việc cài từ xa phụ thuộc tính năng của hãng.")
+            .setView(url)
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Sao chép link") { _, _ ->
+                val value = url.text.toString().trim()
+                try {
+                    val parsed = URL(value)
+                    require(parsed.protocol == "https")
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("APK URL", value))
+                    Toast.makeText(this, "Đã sao chép link APK", Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Link không hợp lệ; cần URL HTTPS", Toast.LENGTH_LONG).show()
+                }
+            }.show()
+    }
+
+    private fun syncSettings() {
+        val providers = ProviderRegistry.all
+        val providerSpinner = Spinner(this)
+        providerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, providers.map { it.title })
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            addView(text("Chọn nhóm nhà cung cấp"))
+            addView(providerSpinner)
+            addView(text("Chỉ cấu hình master trong cùng một hãng. Đồng bộ thao tác thực tế cần SDK điều khiển tương ứng."))
+        }
+        AlertDialog.Builder(this).setTitle("Đồng bộ theo hãng")
+            .setView(layout).setNegativeButton("Đóng", null)
+            .setPositiveButton("Xem thiết bị") { _, _ ->
+                val id = providers[providerSpinner.selectedItemPosition].id
+                val members = accounts.filter { it.providerId == id }
+                val labels = members.map { "Ô ${it.slot + 1}: ${it.username}" }.toTypedArray()
+                if (labels.isEmpty()) {
+                    Toast.makeText(this, "Chưa có tài khoản thuộc nhóm này", Toast.LENGTH_SHORT).show()
+                } else {
+                    AlertDialog.Builder(this).setTitle("Nhóm ${providers[providerSpinner.selectedItemPosition].title}")
+                        .setItems(labels, null)
+                        .setPositiveButton("OK", null).show()
+                }
+            }.show()
+    }
+}
