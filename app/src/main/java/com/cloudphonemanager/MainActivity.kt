@@ -221,7 +221,16 @@ class MainActivity : Activity() {
         val provider = ProviderRegistry.all
         val providerSpinner = Spinner(this)
         providerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, provider.map { it.title })
-        val enabled = CheckBox(this).apply { text = "Bật nhóm đồng bộ"; isChecked = false }
+        val enabled = CheckBox(this).apply {
+            text = "Bật nhóm đồng bộ"
+            isChecked = SyncPreferences(this@MainActivity).enabled(provider.first().id)
+        }
+        providerSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                enabled.isChecked = SyncPreferences(this@MainActivity).enabled(provider[position].id)
+            }
+        }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(8))
