@@ -91,7 +91,7 @@ class MainActivity : Activity() {
         root.addView(button("Điều khiển / đồng bộ VMOS", { vmosTouchControl() }))
         root.addView(button("Cài APK vào cloud phone", { installHelp() }))
         root.addView(button("Nhóm đồng bộ theo nhà cung cấp", { syncSettings() }))
-        root.addView(text("Lưu ý: điều khiển màn hình/cài APK từ xa cần SDK/API chính thức của từng hãng.", 11f))
+        root.addView(text("VMOS hỗ trợ xem/điều khiển và cài APK qua OpenAPI sau khi cấu hình AK/SK + padCode. VSPhone/UGPhone hiện dùng cổng web; chưa bật điều khiển API.", 11f))
         setContentView(root)
     }
 
