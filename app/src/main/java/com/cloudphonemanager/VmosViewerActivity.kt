@@ -27,7 +27,8 @@ class VmosViewerActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val token = intent.getStringExtra("sdk_token").orEmpty()
         val padCode = intent.getStringExtra("pad_code").orEmpty()
-        if (token.isBlank() || padCode.isBlank()) {
+        val padCodes = intent.getStringArrayListExtra("pad_codes") ?: arrayListOf(padCode)
+        if (token.isBlank() || padCode.isBlank() || padCodes.isEmpty()) {
             Toast.makeText(this, "Thiếu SDK token hoặc padCode", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -69,6 +70,7 @@ class VmosViewerActivity : Activity() {
         setContentView(root)
         val safeToken = JSONObjectQuote.quote(token)
         val safePad = JSONObjectQuote.quote(padCode)
+        val safePads = org.json.JSONArray(padCodes).toString()
         val html = """
             <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
             <style>html,body,#phoneBox{margin:0;width:100%;height:100%;overflow:hidden;background:#080b10}#phoneBox{position:absolute;inset:0}#state{position:absolute;bottom:12px;left:12px;color:white;background:#99202020;padding:8px;border-radius:8px;font:14px sans-serif;z-index:5}</style>
@@ -78,13 +80,15 @@ class VmosViewerActivity : Activity() {
             try {
               const mod=await import('https://esm.sh/armcloud-rtc');
               const ArmcloudEngine=mod.ArmcloudEngine;
+              const pads=$safePads;
+              const groupControl=pads.length>1;
               const engine=new ArmcloudEngine({
                 baseUrl:'https://openapi-hk.armcloud.net',
                 token:$safeToken,
                 deviceInfo:{padCode:$safePad,userId:'cloud-phone-manager-android',mediaType:2,rotateType:1,keyboard:'pad',videoStream:{resolution:12,frameRate:2,bitrate:3}},
                 viewId:'phoneBox',
                 callbacks:{
-                  onInit:async ({code,msg})=>{state.textContent='SDK: '+code+' '+(msg||'');if(code===0){const ok=await engine.isSupported();if(ok){engine.start(false,[])}else{state.textContent='WebView này không hỗ trợ WebRTC'}}},
+                  onInit:async ({code,msg})=>{state.textContent='SDK: '+code+' '+(msg||'');if(code===0){const ok=await engine.isSupported();if(ok){engine.start(groupControl,pads)}else{state.textContent='WebView này không hỗ trợ WebRTC'}}},
                   onConnectSuccess:()=>{state.textContent='Đã kết nối • chạm để điều khiển'},
                   onConnectFail:({code,msg})=>{state.textContent='Lỗi kết nối '+code+': '+msg},
                   onErrorMessage:e=>{state.textContent='Lỗi: '+JSON.stringify(e).slice(0,160)}
