@@ -27,3 +27,5 @@ gradle assembleDebug
 gradle testDebugUnitTest
 ```
 The GitHub Actions workflow builds and uploads the debug APK on every push to `main`.
+
+Build status is tracked in GitHub Actions; do not distribute the APK until the workflow and device-level smoke test pass.
