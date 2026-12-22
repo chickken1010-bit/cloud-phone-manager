@@ -78,6 +78,29 @@ class VmosApiClient(private val credentials: ApiCredentials) {
             .put("isAuthorization", false))
     }
 
+    fun getSessionToken(): String {
+        val path = "$PREFIX/getSessionToken"
+        val query = "expireSeconds=3600&deviceKey=cloud-phone-manager-android"
+        val timestamp = (System.currentTimeMillis() / 1000L).toString()
+        val connection = (URL("$BASE$path?$query").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("X-Access-Key", credentials.accessKey)
+            setRequestProperty("X-Timestamp", timestamp)
+            setRequestProperty("X-Sign", sign(timestamp, path, query))
+        }
+        try {
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val json = JSONObject(stream.bufferedReader().use { it.readText() })
+            if (connection.responseCode !in 200..299 || json.optInt("code") != 200) {
+                throw IllegalStateException(json.optString("msg", "VMOS session token request failed"))
+            }
+            return json.optJSONObject("data")?.optString("token").orEmpty()
+                .also { require(it.isNotBlank()) { "VMOS không có session token điều khiển nhóm" } }
+        } finally { connection.disconnect() }
+    }
+
     fun getSdkToken(padCode: String): String {
         val result = post("$PREFIX/stsTokenByPadCode", JSONObject().put("padCode", padCode))
         return result.optJSONObject("data")?.optString("token").orEmpty()
