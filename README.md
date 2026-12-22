@@ -24,7 +24,7 @@ Android app for managing cloud-phone accounts and provider-specific remote-contr
 Security note: VMOS documentation explicitly says not to expose the SecretAccessKey in browser/client apps. This personal-use build stores AK/SK encrypted with Android Keystore, but a rooted/compromised device or runtime inspection can still expose a key while it is in use. Use a dedicated least-privilege API key and revoke it if the device is lost. A server-side signing proxy is the recommended production architecture.
 
 ### VSPhone
-VSPhone has a separate OpenAPI and SDK. Its API scope does not expose every operation available on its website. This build keeps VSPhone account/portal management separate; VMOS API credentials and control calls are never sent to VSPhone. A dedicated VSPhone adapter still needs its own SDK connection flow and account API credentials.
+VSPhone has a separate OpenAPI and H5 SDK. Configure its own AK/SK in Cấu hình API VSPhone, then import devices into slots. The app can request a temporary SDK token for single-device streaming/control, send touch events to a same-brand VSPhone group, and submit direct APK install tasks (requires a direct APK URL and Android package name). VSPhone API scope still does not expose every operation available on its website. VMOS credentials and calls are kept separate.
 
 ### UGPhone / Other
 Portal launch and account organization are available. Automatic login, screen streaming, remote installation and touch sync are not claimed without a supported public SDK/API.
