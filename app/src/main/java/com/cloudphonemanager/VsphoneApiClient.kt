@@ -57,6 +57,28 @@ class VsphoneApiClient(private val credentials: ApiCredentials) {
         }
     }
 
+    fun getSdkToken(): String {
+        val path = "$PREFIX/stsToken"
+        val timestamp = (System.currentTimeMillis() / 1000L).toString()
+        val connection = (URL(BASE + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("X-Access-Key", credentials.accessKey)
+            setRequestProperty("X-Timestamp", timestamp)
+            setRequestProperty("X-Sign", sign(timestamp, path, ""))
+        }
+        try {
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val result = JSONObject(stream.bufferedReader().use { it.readText() })
+            if (connection.responseCode !in 200..299 || result.optInt("code") != 200) {
+                throw IllegalStateException(result.optString("msg", "VSPhone SDK token request failed"))
+            }
+            return result.optJSONObject("data")?.optString("token").orEmpty()
+                .also { require(it.isNotBlank()) { "VSPhone không trả về account SDK token" } }
+        } finally { connection.disconnect() }
+    }
+
     fun getSdkToken(padCode: String): String {
         val result = post("$PREFIX/stsTokenByPadCode", JSONObject().put("padCode", padCode))
         return result.optJSONObject("data")?.optString("token").orEmpty()
