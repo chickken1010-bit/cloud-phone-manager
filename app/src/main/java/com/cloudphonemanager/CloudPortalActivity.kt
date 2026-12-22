@@ -22,6 +22,7 @@ class CloudPortalActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var toolbar: LinearLayout
     private lateinit var showButton: Button
+    private lateinit var chromeClient: WebChromeClient
     private var customView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,7 +59,7 @@ class CloudPortalActivity : Activity() {
                     return next.scheme != "https"
                 }
             }
-            webChromeClient = object : WebChromeClient() {
+            chromeClient = object : WebChromeClient() {
                 override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
                     if (view == null) return
                     customView = view
@@ -75,6 +76,7 @@ class CloudPortalActivity : Activity() {
                     showButton.visibility = View.VISIBLE
                 }
             }
+            webChromeClient = chromeClient
         }
         frame.addView(web, FrameLayout.LayoutParams(-1, -1))
 
@@ -130,7 +132,7 @@ class CloudPortalActivity : Activity() {
 
     override fun onBackPressed() {
         if (customView != null) {
-            (web.webChromeClient as? WebChromeClient)?.onHideCustomView()
+            chromeClient.onHideCustomView()
         } else if (web.canGoBack()) {
             web.goBack()
         } else {
