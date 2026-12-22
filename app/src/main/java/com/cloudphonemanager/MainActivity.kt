@@ -180,21 +180,39 @@ class MainActivity : Activity() {
     }
 
     private fun installHelp() {
+        if (accounts.isEmpty()) {
+            Toast.makeText(this, "Thêm tài khoản cloud phone trước", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        val target = Spinner(this)
+        target.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            accounts.sortedBy { it.slot }.map { "Ô ${it.slot + 1} • ${ProviderRegistry.byId(it.providerId).title} • ${it.username}" }
+        )
         val url = EditText(this).apply { hint = "https://.../application.apk" }
+        panel.addView(text("Thiết bị đích"))
+        panel.addView(target)
+        panel.addView(url)
         AlertDialog.Builder(this).setTitle("Gửi link APK")
-            .setMessage("Nhập link HTTPS trực tiếp tới file APK. Ứng dụng sẽ sao chép link để bạn mở trong giao diện cloud phone của nhà cung cấp. Việc cài từ xa phụ thuộc tính năng của hãng.")
-            .setView(url)
+            .setMessage("Chọn cloud phone và nhập link HTTPS trực tiếp tới file APK. Link được sao chép để bạn dán vào trình duyệt/công cụ cài đặt bên trong cloud phone. Chưa có API cài từ xa thống nhất giữa các hãng.")
+            .setView(panel)
             .setNegativeButton("Hủy", null)
             .setPositiveButton("Sao chép link") { _, _ ->
                 val value = url.text.toString().trim()
                 try {
                     val parsed = URL(value)
                     require(parsed.protocol == "https")
+                    val selected = accounts.sortedBy { it.slot }[target.selectedItemPosition]
                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("APK URL", value))
-                    Toast.makeText(this, "Đã sao chép link APK", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Đã sao chép link cho ô ${selected.slot + 1}. Mở cloud phone để cài.", Toast.LENGTH_LONG).show()
                 } catch (_: Exception) {
-                    Toast.makeText(this, "Link không hợp lệ; cần URL HTTPS", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Link không hợp lệ; cần URL HTTPS trực tiếp", Toast.LENGTH_LONG).show()
                 }
             }.show()
     }
