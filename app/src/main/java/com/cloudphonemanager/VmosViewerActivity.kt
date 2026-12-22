@@ -20,6 +20,8 @@ import android.view.Gravity
 class VmosViewerActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var status: TextView
+    private lateinit var toolbar: LinearLayout
+    private lateinit var showToolbar: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +41,9 @@ class VmosViewerActivity : Activity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
+            settings.setSupportZoom(true)
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             webViewClient = WebViewClient()
@@ -50,7 +55,7 @@ class VmosViewerActivity : Activity() {
             }
         }
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
-        val bar = LinearLayout(this).apply {
+        toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(0xCC101820.toInt())
@@ -65,8 +70,18 @@ class VmosViewerActivity : Activity() {
             }
             addView(close)
             addView(status, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(Button(this@VmosViewerActivity).apply {
+                text = "Ẩn"
+                setOnClickListener { toolbar.visibility = View.GONE; showToolbar.visibility = View.VISIBLE }
+            })
         }
-        root.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        root.addView(toolbar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        showToolbar = Button(this).apply {
+            text = "Hiện thanh"
+            visibility = View.GONE
+            setOnClickListener { toolbar.visibility = View.VISIBLE; visibility = View.GONE }
+        }
+        root.addView(showToolbar, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         setContentView(root)
         val safeToken = JSONObjectQuote.quote(token)
         val safePad = JSONObjectQuote.quote(padCode)
