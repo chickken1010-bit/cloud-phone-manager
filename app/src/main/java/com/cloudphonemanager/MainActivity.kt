@@ -171,12 +171,21 @@ class MainActivity : Activity() {
 
     private fun openPortal(account: CloudAccount) {
         if (account.providerId == "vmos" && account.padCode.isNotBlank() && ApiCredentialStore(this).load() != null) {
+            val prefs = SyncPreferences(this)
+            val group = accounts.filter { it.providerId == "vmos" && it.padCode.isNotBlank() }
+            val masterId = prefs.master("vmos")
+            val ordered = if (prefs.enabled("vmos")) {
+                group.sortedBy { if (it.id == masterId) 0 else 1 }
+            } else listOf(account)
+            val padCodes = ordered.map { it.padCode }.distinct()
             withVmosApi { api ->
-                val token = api.getSdkToken(account.padCode)
+                val token = if (prefs.enabled("vmos") && padCodes.size > 1) api.getSessionToken()
+                    else api.getSdkToken(account.padCode)
                 runOnUiThread {
                     startActivity(Intent(this, VmosViewerActivity::class.java)
                         .putExtra("sdk_token", token)
-                        .putExtra("pad_code", account.padCode))
+                        .putExtra("pad_code", padCodes.first())
+                        .putStringArrayListExtra("pad_codes", ArrayList(padCodes)))
                 }
             }
             return
